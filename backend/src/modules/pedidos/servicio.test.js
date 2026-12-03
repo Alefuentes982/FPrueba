@@ -112,6 +112,9 @@ test('pago mixto: si lo recibido cubre el total, se sugiere todo en efectivo per
 test('pago mixto: un vuelto igual o mayor que el efectivo a cobrar sugiere reajustar pero se acepta (HU-99)', () => {
   assert.deepEqual(recibe(10000, [{ medio_pago_id: TJ, monto: 7000 }, { medio_pago_id: EF, monto: 3000 }], 6000), { recibido: 6000, vuelto: 3000, sugerencia: 'reajustar' });
   assert.equal(recibe(10000, [{ medio_pago_id: TJ, monto: 8000 }, { medio_pago_id: EF, monto: 2000 }], 5000).sugerencia, 'reajustar');
+  // Caso real de la caja: total 58.788 = 48.788 débito + 10.000 efectivo; entrega 20.000 y pide 10.000 de vuelto
+  assert.deepEqual(recibe(58788, [{ medio_pago_id: TJ, monto: 48788 }, { medio_pago_id: EF, monto: 10000 }], 20000), { recibido: 20000, vuelto: 10000, sugerencia: 'reajustar' });
+  assert.doesNotThrow(() => validarFondosVuelto({ vuelto: 10000, enCaja: 50000 }));
 });
 
 test('el vuelto de un pago mixto contra la sugerencia debe salir del efectivo de la caja (HU-99)', () => {
