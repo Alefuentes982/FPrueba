@@ -228,7 +228,7 @@ function BuscarPedido({ borrador, setBorrador, filtros, setFiltros, catalogos, r
         Elija el pedido a devolver. Aquí aparecen los pedidos entregados dentro del plazo de devolución; use los filtros
         si no recuerda el número.
       </p>
-      <Filtros titulo="Buscar el pedido">
+      <Filtros titulo="Buscar el pedido" siempreVisible>
         <form onSubmit={buscar}>
           <div className="row g-2">
             <div className="col-md-4">
@@ -293,7 +293,7 @@ function BuscarPedido({ borrador, setBorrador, filtros, setFiltros, catalogos, r
               <i className="bi bi-search me-1" />Buscar
             </button>
             <button type="button" className="btn btn-outline-secondary" disabled={!hayFiltros} onClick={() => aplicar(FILTROS_VACIOS)}>Limpiar</button>
-            <span className="vr d-none d-md-inline mx-1" />
+            <span className="vr d-none d-lg-inline mx-1" />
             <span className="small text-muted">Compras de:</span>
             <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => atajo(0)}>Hoy</button>
             <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => atajo(6)}>Últimos 7 días</button>
