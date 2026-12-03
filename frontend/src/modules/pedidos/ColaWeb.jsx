@@ -69,7 +69,7 @@ export default function ColaWeb() {
         </button>
         <Link to="/pedidos" className="btn btn-outline-secondary">Todos los pedidos</Link>
       </PageHeader>
-      <p className="text-muted small mb-2">
+      <p className="text-muted small mb-2 d-none d-sm-block">
         Compras de la tienda en línea que esperan al personal, las más antiguas primero. Se actualiza sola cada 30 segundos.
       </p>
       {llegaron > 0 && (
