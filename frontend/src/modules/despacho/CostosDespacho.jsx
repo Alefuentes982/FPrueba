@@ -63,7 +63,7 @@ export default function CostosDespacho() {
           </button>
         )}
       </PageHeader>
-      <p className="text-muted">
+      <p className="text-muted d-none d-sm-block">
         Lo que cuesta despachar a cada comuna, con IVA incluido. La tienda lo muestra al elegir la comuna y lo suma al total del
         pedido. Una comuna sin costo o desactivada no tiene despacho: el cliente puede retirar en la farmacia.
         {!esAdmin && ' Solo el Administrador puede cambiar los costos.'}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import useEsMovil from './useEsMovil.js';
 
 // Carga datos y expone estado de carga/error. `deps` controla cuándo se vuelve a pedir.
 export function useAsync(fn, deps) {
@@ -70,7 +71,23 @@ export function Seccion({ titulo, icono, acciones, plano, pie, className = '', c
 }
 
 // Barra de filtros de un listado: una tarjeta que agrupa los controles de búsqueda.
-export function Filtros({ titulo = 'Filtros', children }) {
+// En el celular (HU-97) queda plegada tras un botón "Filtros" para que el listado se vea de inmediato; los controles
+// siguen montados (solo ocultos), así que los valores elegidos se mantienen. siempreVisible: no se pliega (cuando el
+// filtro es la operación misma de la pantalla, p. ej. buscar el pedido a devolver o el período del dashboard).
+export function Filtros({ titulo = 'Filtros', siempreVisible = false, children }) {
+  const movil = useEsMovil();
+  const [abierto, setAbierto] = useState(false);
+  if (movil && !siempreVisible) {
+    return (
+      <div className={`fc-filtros fc-filtros-plegable${abierto ? ' abierto' : ''}`}>
+        <button type="button" className="fc-filtros-boton" aria-expanded={abierto} onClick={() => setAbierto((a) => !a)}>
+          <span><i className="bi bi-funnel me-1" />{titulo}</span>
+          <i className={`bi ${abierto ? 'bi-chevron-up' : 'bi-chevron-down'}`} aria-hidden="true" />
+        </button>
+        <div hidden={!abierto}>{children}</div>
+      </div>
+    );
+  }
   return (
     <div className="fc-filtros">
       {titulo && <div className="fc-filtros-titulo"><i className="bi bi-funnel me-1" />{titulo}</div>}

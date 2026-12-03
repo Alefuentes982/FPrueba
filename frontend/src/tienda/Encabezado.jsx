@@ -20,6 +20,7 @@ export default function Encabezado() {
   const { comuna, abrirSelector } = useComunaDespacho();
   const [texto, setTexto] = useState(params.get('q') ?? '');
   const [panel, setPanel] = useState(false);
+  const menu = useRef(null);
 
   // Al navegar (por ejemplo, Atrás), el buscador muestra lo que dice la URL y el panel de categorías se cierra.
   useEffect(() => { setTexto(params.get('q') ?? ''); }, [params]);
@@ -44,13 +45,21 @@ export default function Encabezado() {
   const ofertasActiva = enListado && params.get('ofertas') === '1';
   const matriz = sucursales[0];
 
+  // En el celular el menú de categorías se desliza: la categoría elegida queda a la vista (HU-97).
+  useEffect(() => {
+    const m = menu.current;
+    const activa = m?.querySelector('a.activa');
+    if (!activa || m.scrollWidth <= m.clientWidth) return;
+    m.scrollTo({ left: activa.offsetLeft - (m.clientWidth - activa.offsetWidth) / 2 });
+  }, [categoriaActiva, ofertasActiva, categorias.length]);
+
   return (
     <>
       <div className="fct-util">
         <div className="fct-wrap">
           <span className="fct-util-retiro">
             <i className="bi bi-shop" aria-hidden="true" />
-            <span>
+            <span className="fct-util-retiro-texto">
               Retiro sin costo en <b>{matriz ? matriz.nombre : 'la farmacia'}</b>
               {matriz?.comuna && <span className="fct-solo-escritorio">, {matriz.comuna}</span>}
             </span>
@@ -59,7 +68,7 @@ export default function Encabezado() {
             {FUNCIONES.despacho && (
               <button type="button" className="fct-util-comuna" onClick={abrirSelector} aria-haspopup="dialog">
                 <i className="bi bi-geo-alt" aria-hidden="true" />
-                <span>{comuna ? <><span className="fct-util-comuna-prefijo">Despacho a </span><b>{comuna.nombre}</b>: {textoCosto(comuna)}</> : 'Elige tu comuna de despacho'}</span>
+                <span>{comuna ? <><span className="fct-util-comuna-prefijo">Despacho a </span><b>{comuna.nombre}</b>: {textoCosto(comuna)}</> : <>Elige<span className="fct-solo-escritorio"> tu</span> comuna<span className="fct-solo-escritorio"> de despacho</span></>}</span>
               </button>
             )}
             <span><i className="bi bi-clock" aria-hidden="true" />{FARMACIA.horarioCorto}</span>
@@ -101,7 +110,7 @@ export default function Encabezado() {
       </header>
 
       <nav className="fct-menu" aria-label="Categorías">
-        <div className="fct-wrap">
+        <div className="fct-wrap" ref={menu}>
           <Link to="/tienda/productos?ofertas=1" className={`fct-menu-ofertas${ofertasActiva ? ' activa' : ''}`}>
             <i className="bi bi-tag" aria-hidden="true" />Ofertas
           </Link>

@@ -6,15 +6,19 @@ import { redondearEfectivo, textoAjuste } from '../../redondeo.js';
 import PanelPago from '../../components/PanelPago.jsx';
 import EnviarCorreo from '../../components/EnviarCorreo.jsx';
 import { ErrorAlert } from '../../components/ui.jsx';
+import Envase from '../../tienda/Envase.jsx';
+import useEsMovil from '../../components/useEsMovil.js';
 
 // Pantalla de venta: buscador por SKU o nombre (admite lector de código: escribe el SKU y Enter), carrito con
 // descuentos calculados por la base y cobro dividido. Al confirmar se crea el pedido, se reserva el stock, se paga
-// y se entrega en una sola operación.
+// y se entrega en una sola operación. Bajo el buscador se muestra la foto del último producto agregado (HU-98).
 export default function VentaMostrador({ turno, medios, onVenta }) {
   const buscador = useRef(null);
   const [busqueda, setBusqueda] = useState('');
   const [resultados, setResultados] = useState([]);
-  const [carrito, setCarrito] = useState([]); // { producto_id, sku, nombre, precio, cantidad, disponible }
+  const [carrito, setCarrito] = useState([]); // { producto_id, sku, nombre, precio, cantidad, disponible, imagen_url, categoria }
+  const [ultimoId, setUltimoId] = useState(null); // último producto agregado (HU-98)
+  const movil = useEsMovil();
   const [cotizacion, setCotizacion] = useState(null);
   const [recalculando, setRecalculando] = useState(false); // HU-90: cifras atenuadas mientras llega /pos/cotizar
   const [cliente, setCliente] = useState('');
@@ -55,7 +59,8 @@ export default function VentaMostrador({ turno, medios, onVenta }) {
     if (!p.permite_venta_online && !window.confirm(`«${p.nombre}» es de venta con receta (${p.condicion_venta}). ¿Confirma que se verificó la receta?`)) return;
     setCarrito((c) => (c.some((l) => l.producto_id === p.id)
       ? c.map((l) => (l.producto_id === p.id ? { ...l, cantidad: Number(l.cantidad) + 1, disponible: p.disponible } : l))
-      : [...c, { producto_id: p.id, sku: p.sku, nombre: p.nombre, precio: Number(p.precio), cantidad: 1, disponible: p.disponible }]));
+      : [...c, { producto_id: p.id, sku: p.sku, nombre: p.nombre, precio: Number(p.precio), cantidad: 1, disponible: p.disponible, imagen_url: p.imagen_url ?? null, categoria: p.categoria }]));
+    setUltimoId(p.id);
     setBusqueda('');
     setResultados([]);
     setHecha(null);
@@ -86,7 +91,7 @@ export default function VentaMostrador({ turno, medios, onVenta }) {
     return n < 1 ? [] : [{ ...l, cantidad: n }];
   }));
 
-  const nuevaVenta = () => { setHecha(null); setCarrito([]); setCliente(''); setCobrando(false); setError(null); setBusqueda(''); };
+  const nuevaVenta = () => { setHecha(null); setCarrito([]); setUltimoId(null); setCliente(''); setCobrando(false); setError(null); setBusqueda(''); };
 
   const cobrar = async (pagos, { vuelto, recibido }) => {
     setError(null);
@@ -100,6 +105,7 @@ export default function VentaMostrador({ turno, medios, onVenta }) {
       });
       setHecha({ pedido, vuelto });
       setCarrito([]);
+      setUltimoId(null);
       setCobrando(false);
       onVenta();
     } catch (e) {
@@ -138,12 +144,14 @@ export default function VentaMostrador({ turno, medios, onVenta }) {
 
   const total = cotizacion?.total ?? carrito.reduce((s, l) => s + Number(l.cantidad) * l.precio, 0);
   const lineaCot = (id) => cotizacion?.lineas.find((l) => l.producto_id === id);
+  // Si el último agregado se quitó de la venta, queda el último que sigue en ella.
+  const ultimo = carrito.find((l) => l.producto_id === ultimoId) ?? carrito[carrito.length - 1] ?? null;
 
   return (
     <div className="row g-4">
       <div className="col-lg-6">
         <div className="position-relative mb-3">
-          <input ref={buscador} className="form-control form-control-lg" placeholder="Escanee o escriba SKU / nombre y presione Enter"
+          <input ref={buscador} className="form-control form-control-lg" placeholder={movil ? 'SKU o nombre + Enter' : 'Escanee o escriba SKU / nombre y presione Enter'}
             value={busqueda} onChange={(e) => setBusqueda(e.target.value)} onKeyDown={alEnter} disabled={cobrando} />
         </div>
         <div className="list-group">
@@ -162,6 +170,7 @@ export default function VentaMostrador({ turno, medios, onVenta }) {
             </button>
           ))}
         </div>
+        {ultimo && !(busqueda.trim() && resultados.length > 0) && <UltimoAgregado linea={ultimo} />}
       </div>
 
       <div className="col-lg-6">
@@ -216,6 +225,32 @@ export default function VentaMostrador({ turno, medios, onVenta }) {
             ayuda={`Turno de ${turno.sucursal} · Caja ${turno.caja_numero}. Si falta stock o el pago no calza, no se registra nada.`} />
         </div>
       )}
+    </div>
+  );
+}
+
+// Último producto agregado a la venta (HU-98): su foto o, si no tiene (o no carga), la ilustración de su categoría,
+// para que el cajero confirme de un vistazo que escaneó lo correcto.
+function UltimoAgregado({ linea }) {
+  const [fallo, setFallo] = useState(null); // id del producto cuya foto no cargó
+  const foto = linea.imagen_url && fallo !== linea.producto_id;
+  return (
+    <div className="card fc-ultimo mt-3" aria-live="polite" data-testid="ultimo-agregado">
+      <div className="card-body">
+        <div className="small text-muted mb-2"><i className="bi bi-upc-scan me-1" />Último agregado</div>
+        <div className="fc-ultimo-cuerpo">
+          <div className="fc-ultimo-foto">
+            {foto
+              ? <img key={linea.producto_id} src={linea.imagen_url} alt={linea.nombre} onError={() => setFallo(linea.producto_id)} />
+              : <div className="fc-ultimo-dibujo"><Envase categoria={linea.categoria} semillaId={linea.producto_id} /></div>}
+          </div>
+          <div className="fc-ultimo-datos">
+            <div className="fw-semibold fs-5 lh-sm">{linea.nombre}</div>
+            <div className="small text-muted">{linea.sku}</div>
+            <div className="mt-1">{money(linea.precio)} c/u · <strong>{linea.cantidad}</strong> en la venta</div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
