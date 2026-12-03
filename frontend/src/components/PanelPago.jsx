@@ -37,7 +37,7 @@ export default function PanelPago({ total, medios, busy, onConfirmar, onCancelar
   else if (conEfectivo && recibidoN == null) problema = { aviso: true, texto: 'Escribe cuánto entregó el cliente para calcular el vuelto.' };
   else if (conEfectivo && recibidoN < cobrarEfectivo) problema = { texto: `Faltan ${money(cobrarEfectivo - recibidoN)}: lo entregado no alcanza para el efectivo a cobrar.` };
   else if (mixto && recibidoN >= totalEfectivo) problema = { sugerencia: true, texto: `Lo entregado (${money(recibidoN)}) cubre todo el total: puede cobrar todo en efectivo o confirmar el reparto que pidió el cliente.`, accion: 'todoEfectivo' };
-  else if (mixto && vuelto >= cobrarEfectivo) problema = { texto: `El vuelto (${money(vuelto)}) es igual o mayor que el efectivo a cobrar (${money(cobrarEfectivo)}). Puede reajustar el reparto o confirmarlo como lo pidió el cliente.`, accion: 'reajustar' };
+  else if (mixto && vuelto >= cobrarEfectivo) problema = { sugerencia: true, texto: `El vuelto (${money(vuelto)}) es igual o mayor que el efectivo a cobrar (${money(cobrarEfectivo)}). Puede reajustar el reparto o confirmarlo como lo pidió el cliente.`, accion: 'reajustar' };
   else if (!conEfectivo && diferencia !== 0) problema = { aviso: true, texto: diferencia > 0 ? `Faltan ${money(diferencia)} para el total.` : `Sobran ${money(-diferencia)}.` };
 
   const bloquea = Boolean(problema) && !problema.sugerencia;
