@@ -67,3 +67,7 @@ export function revisarEntregaRetiro(p, { codigo, rut, usuario, normalizarRut })
   }
   return null;
 }
+
+// Lo que pagó el cliente: productos más el despacho (HU-78). Las listas del personal muestran este monto, el mismo de
+// la ficha, del comprobante y de Webpay (antes mostraban solo los productos).
+export const totalAPagar = (total, costoDespacho) => Number(total ?? 0) + Number(costoDespacho ?? 0);

@@ -180,11 +180,12 @@ export function validarCobro({ total, pagos, efectivoId }) {
   return aPesos(esperadoC - valorEfectivoC);
 }
 
-// Efectivo recibido y vuelto (HU-91). Se llama después de validarCobro, con los mismos pagos.
+// Efectivo recibido y vuelto (HU-91, HU-99). Se llama después de validarCobro, con los mismos pagos.
 //   - Lo recibido no puede ser menos que el efectivo a cobrar (ya redondeado).
-//   - En un pago mixto (efectivo y otro medio), si lo recibido cubre el total, el otro medio sobra: se cobra todo en
-//     efectivo. Y si el vuelto es igual o mayor que el efectivo a cobrar, el reparto está mal hecho: hay que reajustarlo.
-// Devuelve { recibido, vuelto } en pesos, o null si no se informó lo recibido.
+//   - En un pago mixto (efectivo y otro medio), si lo recibido cubre el total o el vuelto es igual o mayor que el
+//     efectivo a cobrar, el reparto no es el más conveniente, pero es el que pidió el cliente: se acepta y se marca
+//     con `sugerencia` ('todoEfectivo' o 'reajustar') para que registrarPagos verifique que la caja tenga el vuelto.
+// Devuelve { recibido, vuelto, sugerencia } en pesos, o null si no se informó lo recibido.
 export function validarEfectivoRecibido({ total, pagos, efectivoId, recibido }) {
   if (recibido == null) return null;
   const efectivoC = pagos.filter((x) => x.medio_pago_id === efectivoId).reduce((s, x) => s + aCentavos(x.monto), 0);
@@ -195,15 +196,21 @@ export function validarEfectivoRecibido({ total, pagos, efectivoId, recibido }) 
     throw new HttpError(409, `El efectivo recibido (${pesos(aPesos(recibidoC))}) no alcanza para el efectivo a cobrar (${pesos(aPesos(efectivoC))}).`);
   }
   const vueltoC = recibidoC - efectivoC;
+  let sugerencia = null;
   if (otrosC > 0) {
-    if (recibidoC >= redondearEfectivo(aCentavos(total))) {
-      throw new HttpError(409, `El efectivo recibido (${pesos(aPesos(recibidoC))}) cubre el total de ${pesos(total)}: cobre todo en efectivo, sin el otro medio de pago.`);
-    }
-    if (vueltoC >= efectivoC) {
-      throw new HttpError(409, `El vuelto (${pesos(aPesos(vueltoC))}) es igual o mayor que el efectivo a cobrar (${pesos(aPesos(efectivoC))}): reajuste cuánto se paga en efectivo y cuánto con el otro medio.`);
-    }
+    if (recibidoC >= redondearEfectivo(aCentavos(total))) sugerencia = 'todoEfectivo';
+    else if (vueltoC >= efectivoC) sugerencia = 'reajustar';
   }
-  return { recibido: aPesos(recibidoC), vuelto: aPesos(vueltoC) };
+  return { recibido: aPesos(recibidoC), vuelto: aPesos(vueltoC), sugerencia };
+}
+
+// Pago mixto confirmado contra la sugerencia (HU-99): el vuelto sale del efectivo que la caja ya tenía antes de esta
+// venta (el billete que entrega el cliente no se puede partir). `enCaja` es el efectivo esperado del turno según la
+// cuadratura (apertura + efectivo cobrado − efectivo devuelto). El mensaje no muestra ese monto: el cierre es ciego.
+export function validarFondosVuelto({ vuelto, enCaja }) {
+  if (aCentavos(vuelto) > aCentavos(enCaja)) {
+    throw new HttpError(409, `La caja no tiene efectivo suficiente para entregar un vuelto de ${pesos(vuelto)}. Use "Cobrar todo en efectivo" o "Reajustar", o pida un monto que permita dar vuelto.`);
+  }
 }
 
 // Registra el pago (aprobado) y pasa el pedido a "Pagado". Reserva el stock si aún no lo estaba, de modo que la
@@ -219,6 +226,15 @@ export async function registrarPagos(db, id, pagos, recibido = null) {
   const efectivoId = medios.find((m) => m.nombre === 'Efectivo')?.id ?? null;
   const redondeo = validarCobro({ total: p.total, pagos, efectivoId });
   const efectivo = validarEfectivoRecibido({ total: p.total, pagos, efectivoId, recibido });
+  if (efectivo?.sugerencia && efectivo.vuelto > 0) {
+    // Venta de caja: el vuelto debe salir del efectivo del turno. Fuera de un turno (pedidos) no hay caja que revisar.
+    const t = await db.query('SELECT turno_caja_id FROM pedido WHERE id = $1', [id]);
+    const turnoId = t.rows[0]?.turno_caja_id;
+    if (turnoId) {
+      const c = await db.query('SELECT fn_cierre_esperado_efectivo($1) AS en_caja', [turnoId]);
+      validarFondosVuelto({ vuelto: efectivo.vuelto, enCaja: Number(c.rows[0].en_caja) });
+    }
+  }
   if (!(await stockReservado(db, id))) await reservarStock(db, id);
   const aprobado = await db.query("SELECT id FROM estado_transaccion WHERE nombre = 'Aprobado'");
   if (!aprobado.rows[0]) throw new HttpError(500, 'Falta el estado de transacción "Aprobado".');
@@ -281,12 +297,12 @@ export async function entregarEnMostrador(db, id) {
   await db.query('UPDATE pedido SET estado_pedido_id = $1 WHERE id = $2', [await estadoPedidoId(db, ESTADO.ENTREGADO), id]);
 }
 
-// Productos vendibles con su precio y stock disponible en una sucursal (buscador del pedido y de la caja).
+// Productos vendibles con su precio, foto (HU-98) y stock disponible en una sucursal (buscador del pedido y de la caja).
 // Por un canal a distancia solo se ofrecen los de condición de venta permitida online, con el stock que la reserva
 // a distancia puede tomar (vw_stock_disponible_web, HU-93).
 export async function buscarProductosVendibles(db, { sucursalId, q, remoto, limit = 20 }) {
   const { rows } = await db.query(
-    `SELECT p.id, p.sku, p.nombre, p.precio, c.nombre AS categoria, cv.nombre AS condicion_venta,
+    `SELECT p.id, p.sku, p.nombre, p.precio, p.imagen_url, c.nombre AS categoria, cv.nombre AS condicion_venta,
             cv.permite_venta_online, COALESCE(sd.disponible, 0) AS disponible
        FROM producto p
        JOIN categoria c ON c.id = p.categoria_id

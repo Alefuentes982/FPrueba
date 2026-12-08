@@ -35,6 +35,12 @@ Revisa la sección "Producción" de la guía del sprint. En el Sprint 7:
   Supabase Storage con `SUPABASE_SERVICE_ROLE_KEY` (ya está en el `.env`). Plan gratuito: 1 GB de espacio y 5 GB de
   descarga al mes; las fotos se guardan reducidas (unos 50 KB cada una).
 
+En el Sprint 8:
+- 022: activa la seguridad a nivel de fila en las 5 tablas nuevas del Sprint 7. No pide configuración. Después de
+  aplicarla, `pruebas/seguridad/seguridad_rls.sql` en prod debe dar todo `CUMPLE`.
+- Nginx (HU-58) agrega cabeceras de seguridad: después del despliegue, revisa que la tienda cargue sus fotos y que el
+  botón de pago lleve a Webpay.
+
 ## 5. Pull Request de develop a main
 Abre el PR en GitHub (base `main`, compare `develop`). La plantilla trae la lista; completa:
 - [x] Migraciones aplicadas en prod, con el resultado de `revisar-migraciones.sql` pegado.
@@ -45,7 +51,7 @@ El revisor no aprueba si falta el resultado de la consulta. Recién entonces **M
 
 ## 6. Verificar
 1. GitHub Actions publica las imágenes y despliega (espera el check verde del workflow).
-2. `curl -s https://<dominio-prod>/api/health` → `{"ok":true}`.
+2. `curl -s https://<dominio-prod>/api/health` → `{"ok":true,"version":"..."}` con la versión que se publica.
 3. Abre la tienda de producción: se ven productos y la comuna de despacho.
 4. Entra al sistema con un usuario del personal y abre Pedidos web.
 
