@@ -14,3 +14,9 @@ Thumbs.db
 .vscode/
 .idea/
 backend/uploads/
+
+# Resultados de las pruebas (HU-57 y HU-58): se guardan como evidencia fuera del repositorio
+pruebas/**/reporte_zap.*
+pruebas/**/*.txt
+k6_*.txt
+humo_*.txt

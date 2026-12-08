@@ -1,4 +1,4 @@
--- Revisión de migraciones 010 a 021 (OPS-02). Solo lee: se puede correr en dev y en prod.
+-- Revisión de migraciones 010 a 022 (OPS-02). Solo lee: se puede correr en dev y en prod.
 -- Cada fila busca un objeto que crea esa migración. aplicada = false → falta correrla en esta base.
 SELECT m.migracion, m.aplicada
   FROM (VALUES
@@ -13,6 +13,8 @@ SELECT m.migracion, m.aplicada
     ('018 reembolso por Webpay',             to_regclass('public.transaccion_reembolso') IS NOT NULL),
     ('019 correos del pedido',               to_regclass('public.correo_pedido') IS NOT NULL),
     ('020 vida útil mínima de la tienda',    to_regclass('public.vw_stock_disponible_web') IS NOT NULL),
-    ('021 fotos de productos',               EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_producto_imagen_https' AND pg_get_constraintdef(oid) LIKE '%/api/fotos/%'))
+    ('021 fotos de productos',               EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_producto_imagen_https' AND pg_get_constraintdef(oid) LIKE '%/api/fotos/%')),
+    ('022 RLS en las tablas del Sprint 7',   NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                                                         WHERE n.nspname = 'public' AND c.relkind = 'r' AND NOT c.relrowsecurity))
   ) AS m(migracion, aplicada)
  ORDER BY m.migracion;

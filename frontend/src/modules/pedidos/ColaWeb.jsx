@@ -127,7 +127,7 @@ export default function ColaWeb() {
                         : <><i className="bi bi-truck me-1" />Despacho a {p.comuna}<div className="small text-muted">{p.direccion_pedido} · sale de {p.sucursal}</div></>}
                     </td>
                     <td className="text-end">{p.unidades}</td>
-                    <td className="text-end">{money(p.total)}</td>
+                    <td className="text-end" title={Number(p.costo_despacho) > 0 ? `Productos ${money(p.total)} + despacho ${money(p.costo_despacho)}` : undefined}>{money(p.total_a_pagar ?? p.total)}</td>
                     <td><span className={`badge text-bg-${estadoPedidoClase[p.estado] ?? 'light'}`}>{p.estado}</span></td>
                     <td className="text-end text-nowrap">
                       {siguiente ? (

@@ -6,7 +6,7 @@ import { likeParam, listResponse, paging, uuid } from '../../core/sql.js';
 import { HttpError } from '../../core/errors.js';
 import { correoSchema } from '../../core/correo.js';
 import { comprobantePedido, enviarComprobantePedido } from './comprobante.js';
-import { accionesWeb, ESTADOS_COLA, minutosDesde, revisarCambioWeb, revisarEntregaRetiro } from './cola.js';
+import { accionesWeb, ESTADOS_COLA, minutosDesde, revisarCambioWeb, revisarEntregaRetiro, totalAPagar } from './cola.js';
 import { normalizarRut } from '../proveedores/rut.js';
 import { estadoSchema, pagosSchema, pedidoSchema } from './esquemas.js';
 import { anularYReembolsar, pagoWebpay, reembolsosDelPedido, revisarAnulacion } from './reembolso.js';
@@ -33,7 +33,7 @@ r.get('/', async (req, res) => {
   // "PED-000123", "123" o "ped 123" buscan por número; cualquier otro texto, por cliente.
   const numero = /^(ped[-\s]?)?\d+$/i.test(texto) ? Number(texto.replace(/\D/g, '')) : null;
   const { rows } = await pool.query(
-    `SELECT COUNT(*) OVER() AS total_filas, p.id, p.numero, p.fecha, p.total, p.nombre_cliente,
+    `SELECT COUNT(*) OVER() AS total_filas, p.id, p.numero, p.fecha, p.total, p.costo_despacho, p.nombre_cliente,
             e.nombre AS estado, cv.nombre AS canal, s.nombre AS sucursal, u.nombre AS vendedor
        FROM pedido p
        JOIN estado_pedido e ON e.id = p.estado_pedido_id
@@ -48,7 +48,7 @@ r.get('/', async (req, res) => {
       ORDER BY p.numero DESC LIMIT $8 OFFSET $9`,
     [req.query.estado_id || null, req.query.canal_id || null, req.query.sucursal_id || null, numero,
       numero === null ? likeParam(texto) : null, desde, hasta, limit, offset]);
-  res.json(listResponse(rows.map((p) => ({ ...p, codigo: codigoPedido(p.numero) })), { page, limit }));
+  res.json(listResponse(rows.map((p) => ({ ...p, codigo: codigoPedido(p.numero), total_a_pagar: totalAPagar(p.total, p.costo_despacho) })), { page, limit }));
 });
 
 // Cola de pedidos web (HU-76): pedidos de la tienda que esperan al personal, los más antiguos primero. "pagado" es
@@ -60,7 +60,7 @@ r.get('/web', async (req, res) => {
     entrega: z.enum(['retiro', 'despacho']).optional().or(z.literal('').transform(() => undefined)),
   }).parse(req.query);
   const { rows } = await pool.query(
-    `SELECT p.id, p.numero, p.fecha, p.total, p.nombre_cliente, p.telefono, p.tipo_entrega, p.direccion_pedido,
+    `SELECT p.id, p.numero, p.fecha, p.total, p.costo_despacho, p.nombre_cliente, p.telefono, p.tipo_entrega, p.direccion_pedido,
             c.nombre AS comuna, e.nombre AS estado, s.id AS sucursal_id, s.nombre AS sucursal,
             (SELECT SUM(d.cantidad)::int FROM detalle_pedido d WHERE d.pedido_id = p.id) AS unidades,
             (SELECT MIN(h.fecha) FROM pedido_estado_historial h JOIN estado_pedido x ON x.id = h.estado_nuevo_id
@@ -78,7 +78,7 @@ r.get('/web', async (req, res) => {
     [ESTADOS_COLA, filtro.sucursal_id ?? null, filtro.entrega ?? null]);
   const ahora = new Date();
   const pedidos = rows.map((p) => ({
-    ...p, codigo: codigoPedido(p.numero), total: Number(p.total),
+    ...p, codigo: codigoPedido(p.numero), total: Number(p.total), total_a_pagar: totalAPagar(p.total, p.costo_despacho),
     minutos_pagado: p.pagado ? minutosDesde(p.pagado, ahora) : null, minutos_estado: minutosDesde(p.cambio ?? p.fecha, ahora),
   }));
   const conteo = Object.fromEntries(ESTADOS_COLA.map((x) => [x, pedidos.filter((p) => p.estado === x).length]));

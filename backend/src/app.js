@@ -8,6 +8,10 @@ import { almacen, DIR_LOCAL } from './core/fotos.js';
 import { ipDesdeWorker } from './core/ipCliente.js';
 import { pool } from './core/db.js';
 import modulos from './modules/index.js';
+import { readFileSync } from 'node:fs';
+
+// Versión publicada (HU-85): se lee de package.json y se muestra en /api/health para saber qué hay desplegado.
+export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
 export const app = express();
 // Saltos de proxy delante de la API, para que el rate limit vea la IP real del cliente: 1 con un solo proxy (hosting o
@@ -18,7 +22,7 @@ app.use(ipDesdeWorker);
 app.use(cors({ origin: process.env.CORS_ORIGIN?.split(',') ?? true }));
 app.use(express.json());
 
-app.get('/api/health', (_req, res) => res.json({ ok: true }));
+app.get('/api/health', (_req, res) => res.json({ ok: true, version: VERSION }));
 // Consulta mínima a la base: la usa el flujo de mantención para que Supabase no pause el proyecto por inactividad.
 app.get('/api/health/db', async (_req, res, next) => {
   try { await pool.query('SELECT 1'); res.json({ ok: true }); } catch (err) { next(err); }

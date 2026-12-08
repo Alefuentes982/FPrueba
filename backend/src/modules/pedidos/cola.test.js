@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { accionesWeb, minutosDesde, revisarCambioWeb, siguienteWeb } from './cola.js';
+import { accionesWeb, minutosDesde, revisarCambioWeb, siguienteWeb, totalAPagar } from './cola.js';
 
 test('HU-76: el retiro pasa por "Listo para retiro" y el despacho por "En despacho"', () => {
   assert.equal(siguienteWeb('Pagado', 'retiro'), 'En preparación');
@@ -62,4 +62,10 @@ test('HU-77: el retiro listo ofrece "entregar" en vez de pasar a Entregado', () 
   const p = { canal: 'Online', tipo_entrega: 'retiro', estado: 'Listo para retiro', acciones: ['cancelar', 'estado:Entregado'] };
   assert.deepEqual(accionesWeb(p), ['cancelar', 'entregar']);
   assert.match(revisarCambioWeb(p, 'Entregado'), /número de pedido y el RUT/);
+});
+
+test('Las listas del personal muestran el total pagado: productos más despacho', () => {
+  assert.equal(totalAPagar('24848.00', '2990'), 27838);
+  assert.equal(totalAPagar('7247.00', 0), 7247);
+  assert.equal(totalAPagar('5000', null), 5000);
 });
